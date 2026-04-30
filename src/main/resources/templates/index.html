@@ -73,14 +73,29 @@
                 showError(resultDiv, data.error || '오류가 발생했습니다.');
                 return;
             }
-            const expiry = data.expiresAt ? `<br><small>만료: ${new Date(data.expiresAt).toLocaleString()}</small>` : '';
             resultDiv.style.display = 'block';
             resultDiv.className = 'result';
-            resultDiv.innerHTML = `
-                단축 URL: <a class="short-link" href="${data.shortUrl}" target="_blank">${data.shortUrl}</a>
-                <button class="btn-copy" onclick="copyToClipboard('${data.shortUrl}')">복사</button>
-                ${expiry}
-            `;
+            resultDiv.innerHTML = '';
+
+            const label = document.createTextNode('단축 URL: ');
+            const anchor = document.createElement('a');
+            anchor.href = data.shortUrl;
+            anchor.textContent = data.shortUrl;
+            anchor.className = 'short-link';
+            anchor.target = '_blank';
+            const copyBtn = document.createElement('button');
+            copyBtn.className = 'btn-copy';
+            copyBtn.textContent = '복사';
+            copyBtn.addEventListener('click', () => copyToClipboard(data.shortUrl));
+            resultDiv.appendChild(label);
+            resultDiv.appendChild(anchor);
+            resultDiv.appendChild(copyBtn);
+            if (data.expiresAt) {
+                const expiry = document.createElement('small');
+                expiry.textContent = '만료: ' + new Date(data.expiresAt).toLocaleString();
+                resultDiv.appendChild(document.createElement('br'));
+                resultDiv.appendChild(expiry);
+            }
         } catch (e) {
             showError(resultDiv, '요청 중 오류가 발생했습니다.');
         }

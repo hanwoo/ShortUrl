@@ -13,7 +13,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.net.URL;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 
@@ -44,6 +45,9 @@ public class UrlService {
     @Transactional
     public ShortenResponse shorten(ShortenRequest request) {
         validateUrl(request.originalUrl());
+        if (request.expiresAt() != null && request.expiresAt().isBefore(LocalDateTime.now())) {
+            throw new InvalidUrlException("Expiry date must be in the future");
+        }
         String code = null;
         for (int i = 0; i < MAX_RETRIES; i++) {
             String candidate = generateCode();
@@ -93,9 +97,16 @@ public class UrlService {
     }
 
     private void validateUrl(String url) {
+        if (url == null || url.isBlank()) {
+            throw new InvalidUrlException("Invalid URL");
+        }
         try {
-            new URL(url).toURI();
-        } catch (Exception e) {
+            URI uri = new URI(url);
+            String scheme = uri.getScheme();
+            if (scheme == null || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))) {
+                throw new InvalidUrlException("Invalid URL");
+            }
+        } catch (URISyntaxException e) {
             throw new InvalidUrlException("Invalid URL");
         }
     }

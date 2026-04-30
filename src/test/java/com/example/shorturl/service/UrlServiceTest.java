@@ -138,4 +138,10 @@ class UrlServiceTest {
         assertThatThrownBy(() -> urlService.delete("missing"))
                 .isInstanceOf(UrlNotFoundException.class);
     }
+
+    @Test
+    void deleteExpired_callsRepositoryWithCurrentTime() {
+        urlService.deleteExpired();
+        then(urlRepository).should().deleteByExpiresAtBefore(any(LocalDateTime.class));
+    }
 }
