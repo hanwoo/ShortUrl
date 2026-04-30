@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Short URL</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: sans-serif; background: #f5f5f5; display: flex; justify-content: center; padding: 40px 16px; }
+        .card { background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.1); padding: 32px; width: 100%; max-width: 540px; }
+        h1 { font-size: 1.5rem; margin-bottom: 24px; color: #333; }
+        h2 { font-size: 1.1rem; margin: 32px 0 16px; color: #555; border-top: 1px solid #eee; padding-top: 24px; }
+        label { display: block; font-size: .875rem; color: #555; margin-bottom: 4px; }
+        input[type=url], input[type=datetime-local], input[type=text] {
+            width: 100%; padding: 8px 12px; border: 1px solid #ccc;
+            border-radius: 4px; font-size: 1rem; margin-bottom: 12px;
+        }
+        button { padding: 8px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: .95rem; }
+        .btn-primary { background: #3b82f6; color: white; }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-danger { background: #ef4444; color: white; }
+        .btn-danger:hover { background: #dc2626; }
+        .btn-copy { background: #e5e7eb; color: #333; margin-left: 8px; }
+        .result { margin-top: 16px; padding: 12px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 4px; word-break: break-all; }
+        .error { margin-top: 16px; padding: 12px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 4px; color: #b91c1c; }
+        .short-link { color: #2563eb; text-decoration: none; font-weight: 500; }
+        .short-link:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>Short URL</h1>
+
+    <label for="originalUrl">원본 URL</label>
+    <input type="url" id="originalUrl" placeholder="https://example.com" />
+
+    <label for="expiresAt">만료 일시 (선택)</label>
+    <input type="datetime-local" id="expiresAt" />
+
+    <button class="btn-primary" onclick="createShortUrl()">단축 URL 생성</button>
+
+    <div id="createResult" style="display:none"></div>
+
+    <h2>URL 삭제</h2>
+    <label for="deleteCode">Short Code</label>
+    <input type="text" id="deleteCode" placeholder="abc1234" maxlength="7" />
+    <button class="btn-danger" onclick="deleteShortUrl()">삭제</button>
+    <div id="deleteResult" style="display:none"></div>
+</div>
+
+<script>
+    async function createShortUrl() {
+        const originalUrl = document.getElementById('originalUrl').value.trim();
+        const expiresAt = document.getElementById('expiresAt').value;
+        const resultDiv = document.getElementById('createResult');
+
+        if (!originalUrl) {
+            showError(resultDiv, 'URL을 입력해 주세요.');
+            return;
+        }
+
+        const body = { originalUrl };
+        if (expiresAt) body.expiresAt = expiresAt;
+
+        try {
+            const res = await fetch('/api/urls', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showError(resultDiv, data.error || '오류가 발생했습니다.');
+                return;
+            }
+            const expiry = data.expiresAt ? `<br><small>만료: ${new Date(data.expiresAt).toLocaleString()}</small>` : '';
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result';
+            resultDiv.innerHTML = `
+                단축 URL: <a class="short-link" href="${data.shortUrl}" target="_blank">${data.shortUrl}</a>
+                <button class="btn-copy" onclick="copyToClipboard('${data.shortUrl}')">복사</button>
+                ${expiry}
+            `;
+        } catch (e) {
+            showError(resultDiv, '요청 중 오류가 발생했습니다.');
+        }
+    }
+
+    async function deleteShortUrl() {
+        const code = document.getElementById('deleteCode').value.trim();
+        const resultDiv = document.getElementById('deleteResult');
+
+        if (!code) {
+            showError(resultDiv, 'Short Code를 입력해 주세요.');
+            return;
+        }
+
+        try {
+            const res = await fetch(`/api/urls/${code}`, { method: 'DELETE' });
+            resultDiv.style.display = 'block';
+            if (res.status === 204) {
+                resultDiv.className = 'result';
+                resultDiv.textContent = `"${code}" 삭제 완료.`;
+            } else {
+                const data = await res.json();
+                showError(resultDiv, data.error || '삭제 실패.');
+            }
+        } catch (e) {
+            showError(resultDiv, '요청 중 오류가 발생했습니다.');
+        }
+    }
+
+    function copyToClipboard(text) {
+        navigator.clipboard.writeText(text).then(() => alert('복사되었습니다!'));
+    }
+
+    function showError(el, msg) {
+        el.style.display = 'block';
+        el.className = 'error';
+        el.textContent = msg;
+    }
+</script>
+</body>
+</html>
